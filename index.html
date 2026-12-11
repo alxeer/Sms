@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مولّد رسالة المكالمة الفائتة</title>
+<style>
+  :root{
+    --bg:#eef3f1; --card:#ffffff; --ink:#16302b; --muted:#5d7570;
+    --line:#cfdcd8; --accent:#0f6b5c; --accent-ink:#ffffff; --warn:#b3261e;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1a18; --card:#16241f; --ink:#e6f0ed; --muted:#90a8a2;
+      --line:#2a3f39; --accent:#3fb59f; --accent-ink:#06211c; --warn:#ff8a80;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+    line-height:1.6; padding:20px 14px 40px;
+  }
+  main{max-width:520px; margin:0 auto}
+  h1{font-size:1.3rem; margin:6px 0 18px}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:18px; margin-bottom:16px;
+  }
+  label{display:block; font-weight:600; margin-bottom:6px}
+  .field{margin-bottom:16px}
+  .field:last-child{margin-bottom:0}
+  input[type=text], input[type=date]{
+    width:100%; font:inherit; color:var(--ink); background:transparent;
+    border:1.5px solid var(--line); border-radius:10px; padding:10px 12px;
+  }
+  input:focus, textarea:focus, button:focus-visible{
+    outline:3px solid var(--accent); outline-offset:1px; border-color:var(--accent);
+  }
+  input[dir=ltr]{text-align:left}
+  select{
+    flex:1; font:inherit; color:var(--ink); background:var(--card);
+    border:1.5px solid var(--line); border-radius:10px; padding:10px 12px;
+  }
+  select:focus{outline:3px solid var(--accent); outline-offset:1px; border-color:var(--accent)}
+  .sep{align-self:center; font-weight:700}
+  .row{display:flex; gap:10px; align-items:stretch}
+  .row input{flex:1}
+  .hint{font-size:.85rem; color:var(--muted); margin-top:4px; min-height:1.3em}
+  .hint.err{color:var(--warn)}
+  button{
+    font:inherit; cursor:pointer; border-radius:10px; padding:10px 16px;
+    border:1.5px solid var(--accent); background:transparent; color:var(--accent);
+    font-weight:600;
+  }
+  button.primary{background:var(--accent); color:var(--accent-ink)}
+  textarea{
+    width:100%; min-height:110px; resize:vertical; font:inherit; color:var(--ink);
+    background:transparent; border:1.5px solid var(--line); border-radius:10px;
+    padding:12px; line-height:1.9;
+  }
+  .out-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px}
+  .out-head label{margin:0}
+</style>
+</head>
+<body>
+<main>
+  <h1>مولّد رسالة المكالمة الفائتة</h1>
+
+  <section class="card">
+    <div class="field">
+      <label for="phone">رقم الهاتف</label>
+      <input id="phone" type="text" inputmode="tel" dir="ltr" placeholder="0508762423" autocomplete="off">
+      <div class="hint" id="phoneHint"></div>
+    </div>
+
+    <div class="field">
+      <label for="hour">الوقت (نظام 24 ساعة)</label>
+      <div class="row" dir="ltr">
+        <select id="hour" aria-label="الساعة"></select>
+        <span class="sep">:</span>
+        <select id="minute" aria-label="الدقائق"></select>
+        <button type="button" id="nowBtn">الآن</button>
+      </div>
+          </div>
+
+    <div class="field">
+      <label for="date">التاريخ (يوم / شهر / سنة)</label>
+      <input id="date" type="date" dir="ltr">
+      <div class="hint" id="dateHint"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="out-head">
+      <label for="out">الرسالة</label>
+      <button type="button" class="primary" id="copyBtn">نسخ</button>
+    </div>
+    <textarea id="out" dir="auto" spellcheck="false"></textarea>
+  </section>
+</main>
+
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+  var phone=$("phone"), hour=$("hour"), minute=$("minute"), date=$("date"), out=$("out");
+  var pHint=$("phoneHint"), dHint=$("dateHint");
+
+  var AR = "٠١٢٣٤٥٦٧٨٩", FA = "۰۱۲۳۴۵۶۷۸۹";
+  function latin(s){
+    return String(s).replace(/[٠-٩۰-۹]/g,function(c){
+      var i=AR.indexOf(c); return i>-1 ? i : FA.indexOf(c);
+    });
+  }
+  function pad(n){return (n<10?"0":"")+n}
+
+  // الهاتف: يقبل 966508762423 أو 508762423 أو 0508762423 أو +966 ...
+  function normPhone(raw){
+    var d = latin(raw).replace(/\D/g,"");
+    if(!d) return {ok:false, text:"", msg:""};
+    if(d.indexOf("00")===0) d = d.slice(2);
+    if(d.indexOf("966")===0) d = d.slice(3);
+    if(d.charAt(0)==="0") d = d.slice(1);
+    if(d.length!==9) return {ok:false, text:"+966"+d, msg:"الرقم السعودي يتكوّن من 9 أرقام بعد 966 (الحالي: "+d.length+")."};
+    return {ok:true, text:"+966"+d, msg:""};
+  }
+
+  // قوائم الوقت: 00–23 و 00–59
+  function fill(sel,max){
+    for(var i=0;i<=max;i++){var o=document.createElement("option"); o.value=o.textContent=pad(i); sel.appendChild(o);}
+  }
+  fill(hour,23); fill(minute,59);
+
+  // التاريخ: يوم/شهر/سنة بخانتين لكل جزء
+  function normDate(v){
+    var mt = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if(!mt) return {ok:false, text:"", msg:""};
+    return {ok:true, text:mt[3]+"/"+mt[2]+"/"+mt[1].slice(2), msg:""};
+  }
+
+  function render(){
+    var p=normPhone(phone.value), d=normDate(date.value);
+    pHint.textContent = p.ok ? "سيظهر: "+p.text : p.msg; pHint.className="hint"+(p.msg?" err":"");
+    dHint.textContent = d.ok ? "سيظهر: "+d.text : ""; 
+
+    var num = p.text || "+966XXXXXXXXX";
+    var tm  = hour.value+":"+minute.value;
+    var dt  = d.ok ? d.text : "--/--/--";
+    out.value =
+      "لديك 1 مكالمة فائتة من " + num + ".\n" +
+      "You have 1 missed call from " + num + ", " + dt + " " + tm;
+  }
+
+  // يعيد كتابة الحقول بالصيغة النهائية عند مغادرتها
+  phone.addEventListener("input",render);
+  phone.addEventListener("blur",function(){var p=normPhone(phone.value); if(p.ok) phone.value=p.text; render();});
+  hour.addEventListener("change",render);
+  minute.addEventListener("change",render);
+  date.addEventListener("input",render);
+
+  function setNow(){
+    var n=new Date();
+    hour.value = pad(n.getHours()); minute.value = pad(n.getMinutes());
+    date.value = n.getFullYear()+"-"+pad(n.getMonth()+1)+"-"+pad(n.getDate());
+    render();
+  }
+  $("nowBtn").addEventListener("click",setNow);
+
+  var copyBtn=$("copyBtn");
+  copyBtn.addEventListener("click",function(){
+    function done(){ copyBtn.textContent="تم النسخ"; setTimeout(function(){copyBtn.textContent="نسخ"},1500); }
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(out.value).then(done,fallback);
+    } else fallback();
+    function fallback(){ out.focus(); out.select(); try{ document.execCommand("copy"); done(); }catch(e){} }
+  });
+
+  setNow();
+})();
+</script>
+</body>
+</html>
